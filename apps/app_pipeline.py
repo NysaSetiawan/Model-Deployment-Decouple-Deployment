@@ -1,16 +1,8 @@
 import streamlit as st
-import pandas as pd
-from pathlib import Path
-import joblib
+import requests
 
 st.title("Spaceship Titanic Model Deployment")
 st.write("Please input your data here to predict whether you will be transported or not.")
-
-@st.cache_resource
-def load_pipeline():
-    return joblib.load(Path("artifacts/pipeline.pkl"))
-
-model = load_pipeline()
 
 PassengerId = st.text_input("Passenger ID", "0003_01")
 
@@ -37,9 +29,10 @@ VRDeck = st.number_input("VR Deck", min_value=0.0, value=2.0)
 
 Name = st.text_input("Name", "Altark Susent")
 
+
 if st.button("Predict"):
 
-    input_data = pd.DataFrame([{
+    input_data = {
         "PassengerId": PassengerId,
         "HomePlanet": HomePlanet,
         "CryoSleep": CryoSleep,
@@ -53,14 +46,23 @@ if st.button("Predict"):
         "Spa": Spa,
         "VRDeck": VRDeck,
         "Name": Name
-    }])
+    }
 
-    prediction = model.predict(input_data)[0]
-    probability = model.predict_proba(input_data)[0][1]
+    try:
+        url = "http://127.0.0.1:8000/predict"
 
-    st.metric("Transported Probability", f"{probability*100:.2f}%")
+        response = requests.post(url, json=input_data)
+        result = response.json()
 
-    if prediction:
-        st.success("Passenger will be Transported")
-    else:
-        st.error("Passenger will NOT be Transported")
+        prediction = result["prediction"]
+        probability = result["probability"]
+
+        st.metric("Transported Probability", f"{probability*100:.2f}%")
+
+        if prediction:
+            st.success("Passenger will be Transported")
+        else:
+            st.error("Passenger will NOT be Transported")
+
+    except:
+        st.error("Cannot connect to FastAPI.")
